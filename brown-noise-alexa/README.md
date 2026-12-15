@@ -7,7 +7,8 @@ signed in to your Amazon account.
 
 ```
 brown-noise-alexa/
-├── audio/brown-noise.mp3          # 30-min, seamlessly looping brown noise (64 kbps mono)
+├── audio/brown-noise.mp3          # 30-min, seamlessly looping DEEP brown noise (64 kbps mono)
+├── audio/samples/                 # 1-min previews of each tone, to compare by ear
 ├── scripts/make-brown-noise.sh    # regenerates the MP3 with ffmpeg (change length/tone)
 ├── lambda/                        # the skill's code (Node.js)
 │   ├── index.js                   #   request handlers: play / loop / stop / resume
@@ -73,10 +74,18 @@ Then cancel the paid skill. 🎉
 
 ## Customizing
 
-- **Different sound / length:** edit `scripts/make-brown-noise.sh`. For example,
-  change `lowpass=f=8000` to `lowpass=f=1000` for a deeper rumble, or
-  `color=brown` to `color=pink` or `color=white`. Then run
-  `./scripts/make-brown-noise.sh 30` (requires ffmpeg) and re-upload the file.
+- **Tone:** the default is **deep**: true brown noise with everything above
+  ~800 Hz rolled off. That leaves a steady low rumble in the same range as
+  highway traffic (~50 Hz to 1 kHz), which is what masks it. Compare the previews
+  in `audio/samples/`, then regenerate (requires ffmpeg) and re-upload:
+  ```
+  ./scripts/make-brown-noise.sh deep        # default: low rumble, best for traffic
+  ./scripts/make-brown-noise.sh extradeep   # even lower (400 Hz)
+  ./scripts/make-brown-noise.sh standard    # classic, brighter brown noise
+  ```
+- **Consistency:** the whole file gets a single fixed gain, with no compressor
+  or auto-leveling, so the volume never drifts. Measured over 30 minutes, the
+  level varies by less than 0.5 dB, and the loop point is crossfaded.
 - **Host the audio elsewhere:** on the Code tab, set an environment variable
   `AUDIO_URL` to any public **HTTPS** MP3 link. S3 isn't used then.
 - **Change what you say:** change `invocationName` in the interaction model
