@@ -1,3 +1,4 @@
 node_modules/
 # 10-hour tracks are ~140-215 MB each: too big for git. Build with scripts/make-brown-noise.sh
 audio/brown-noise-*.mp3
+dist/

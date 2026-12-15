@@ -2,12 +2,15 @@
 /**
  * Audio sources and the user's saved tone.
  *
- * Audio: the three MP3s live in the skill's own S3 bucket (Alexa-hosted skills
- *   get one for free) at Media/brown-noise-<tone>.mp3. A fresh signed URL is
- *   made every time playback starts. Alternatively, set AUDIO_BASE_URL to a
- *   public HTTPS folder holding the same three file names.
+ * Audio (pick one):
+ *   - AUDIO_BASE_URL (recommended): a permanent HTTPS folder holding the three
+ *     files, e.g. a CloudFront distribution in front of your S3 bucket:
+ *     https://d1234abcd.cloudfront.net/Media
+ *   - Otherwise the files are read from BUCKET_NAME at Media/brown-noise-<tone>.mp3
+ *     using a signed link made each time playback starts.
  *
- * Saved tone: stored as a tiny JSON file in the same bucket under Prefs/.
+ * Saved tone: a tiny JSON file in BUCKET_NAME under Prefs/. If BUCKET_NAME isn't
+ *   set, the skill still works and always plays the deep tone unless asked.
  */
 const crypto = require('crypto');
 const { S3Client, GetObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
@@ -20,7 +23,8 @@ const TONES = {
 };
 const DEFAULT_TONE = 'deep';
 
-const bucket = () => process.env.S3_PERSISTENCE_BUCKET; // set automatically by Alexa-hosted skills
+// BUCKET_NAME for your own AWS account; S3_PERSISTENCE_BUCKET is the old Alexa-hosted name.
+const bucket = () => process.env.BUCKET_NAME || process.env.S3_PERSISTENCE_BUCKET;
 let s3;
 const client = () =>
   (s3 = s3 || new S3Client({ region: process.env.S3_PERSISTENCE_REGION || process.env.AWS_REGION }));
@@ -32,10 +36,10 @@ async function getAudioUrl(tone) {
     return `${process.env.AUDIO_BASE_URL.replace(/\/$/, '')}/${fileName(tone)}`;
   }
   if (!bucket()) {
-    throw new Error('No audio source: set AUDIO_BASE_URL or use an Alexa-hosted skill.');
+    throw new Error('No audio source: set the AUDIO_BASE_URL or BUCKET_NAME environment variable.');
   }
   return getSignedUrl(client(), new GetObjectCommand({ Bucket: bucket(), Key: `Media/${fileName(tone)}` }), {
-    expiresIn: 7 * 24 * 60 * 60, // max allowed; the hosting credentials may cap it lower
+    expiresIn: 7 * 24 * 60 * 60, // max allowed; Lambda's temporary credentials may cap it lower
   });
 }
 
