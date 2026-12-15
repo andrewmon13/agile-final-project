@@ -1,34 +1,60 @@
 # My Brown Noise: a personal Alexa skill
 
-A small Alexa skill that plays brown noise on an endless loop until you say
-"Alexa, stop" or a routine turns it off. It runs free as an **Alexa-hosted
-skill in development mode**: you never publish it, and it works on every Echo
-signed in to your Amazon account.
+A small Alexa skill that plays deep brown noise all night with **no gaps**,
+until you say "Alexa, stop" or a routine turns it off. It comes in three tones
+and remembers the one you last picked. It runs free as an **Alexa-hosted skill
+in development mode**: you never publish it, and it works on every Echo signed
+in to your Amazon account.
 
 ```
 brown-noise-alexa/
-├── audio/brown-noise.mp3          # 30-min, seamlessly looping DEEP brown noise (64 kbps mono)
-├── audio/samples/                 # 1-min previews of each tone, to compare by ear
-├── scripts/make-brown-noise.sh    # regenerates the MP3 with ffmpeg (change length/tone)
+├── audio/samples/                 # 1-minute previews of each tone
+├── scripts/make-brown-noise.sh    # builds the 10-hour tracks with ffmpeg
 ├── lambda/                        # the skill's code (Node.js)
-│   ├── index.js                   #   request handlers: play / loop / stop / resume
-│   ├── audio.js                   #   works out the stream URL (S3 or AUDIO_URL)
+│   ├── index.js                   #   voice commands, playback, tone memory
+│   ├── audio.js                   #   stream links (S3) + saved tone
 │   └── package.json
 └── skill-package/
     ├── skill.json                 # manifest (AudioPlayer interface on)
     └── interactionModels/custom/en-US.json
 ```
 
-## How it works
+The three 10-hour tracks (`brown-noise-deep.mp3`, `brown-noise-extradeep.mp3`,
+`brown-noise-standard.mp3`) are too big for git. Build them with the script, or
+use the copies Claude sent you.
 
-1. Opening the skill sends an `AudioPlayer.Play` directive with `REPLACE_ALL`.
-2. Near the end of the 30-minute track, Alexa sends `PlaybackNearlyFinished`.
-   The skill then queues the same track again (`ENQUEUE`), so it loops all night.
-3. The track's end is crossfaded into its start, so the loop point doesn't click.
-4. "Alexa, stop", "Alexa, pause" or a routine's stop action ends playback.
-   "Alexa, resume" picks up where it left off.
+## Why there are no gaps
 
-## Setup (about 15 minutes, one time)
+Alexa can't crossfade between two tracks, and a short gap can happen whenever
+an Echo switches from one track to the next. So the skill never switches:
+
+1. **Each tone is one continuous 10-hour track**, longer than a night.
+   Your routine stops it long before it ends.
+2. Inside the track, a 30-minute block of noise repeats. The block's last
+   5 seconds are crossfaded into its first 5 seconds, and the whole 10 hours is
+   encoded in **one pass**, so the repeats have no file boundaries, silence or
+   clicks. (Measured: the jump between samples at each join is smaller than
+   between ordinary neighboring samples.)
+3. **One fixed volume** for the whole file, with no compressor or auto-leveling.
+   Measured over the full length, the level varies by about 0.4 dB, which you
+   can't hear.
+4. Safety nets: if the stream hiccups (for example, Wi-Fi drops), the skill
+   picks up where it left off with a fresh link. If you ever play past 10 hours,
+   it queues the track again.
+
+## The three tones
+
+| Tone | Say | Sound |
+|---|---|---|
+| **Deep** (default) | "deep", "low", "rumble" | Brown noise rolled off above ~800 Hz. Steady low rumble covering the highway-traffic range (~50 Hz to 1 kHz). |
+| **Extra deep** | "extra deep", "deepest", "lowest" | Rolled off above ~400 Hz. Like a distant waterfall. |
+| **Standard** | "standard", "regular", "classic" | Classic, brighter brown noise (up to 8 kHz). |
+
+- **"Alexa, open my brown noise"** plays the tone you last picked (deep at first).
+- **"Alexa, ask my brown noise to play extra deep"** switches tone, and it's remembered.
+- "Alexa, stop" / "pause" / "resume" work as usual.
+
+## Setup (about 20 minutes, one time)
 
 ### 1. Create the skill
 1. Go to <https://developer.amazon.com/alexa/console/ask> and sign in with the
@@ -54,8 +80,9 @@ brown-noise-alexa/
 ### 4. Upload the audio
 1. Still on the **Code** tab, click **Media storage: S3 [...]** at the bottom-left.
    It opens your skill's S3 bucket.
-2. Open the `Media/` folder and upload `audio/brown-noise.mp3`.
-   The file must end up at `Media/brown-noise.mp3`.
+2. Open the `Media/` folder and upload all three tracks, keeping their names:
+   `brown-noise-deep.mp3`, `brown-noise-extradeep.mp3`, `brown-noise-standard.mp3`.
+   (They're 140 to 215 MB each, so use Wi-Fi. A computer is easiest.)
 
 ### 5. Turn on testing and try it
 1. **Test** tab → set "Skill testing is enabled in" to **Development**.
@@ -65,34 +92,27 @@ brown-noise-alexa/
 ### 6. Hook it into your "goodnight" routine
 In the Alexa app: **More → Routines** → edit your goodnight routine (or **+** to make one):
 - **When this happens:** Voice → `goodnight`
-- **Add action:** **Skills → Your Skills → My Brown Noise**
-  - If it's not listed, use **Customized** and type `open my brown noise` instead.
+- **Add action:** **Skills → Your Skills → My Brown Noise**. This plays your saved tone.
+  - If it's not listed, use **Customized** and type `open my brown noise`, or
+    `ask my brown noise to play extra deep` to pin a specific tone.
 - Keep however you shut it off now (a timed routine with **Stop audio**, a sleep
   timer, and so on). Any of those will stop this skill.
 
-Then cancel the paid skill. 🎉
-
 ## Customizing
 
-- **Tone:** the default is **deep**: true brown noise with everything above
-  ~800 Hz rolled off. That leaves a steady low rumble in the same range as
-  highway traffic (~50 Hz to 1 kHz), which is what masks it. Compare the previews
-  in `audio/samples/`, then regenerate (requires ffmpeg) and re-upload:
+- **Rebuild a track** (requires ffmpeg):
   ```
-  ./scripts/make-brown-noise.sh deep        # default: low rumble, best for traffic
-  ./scripts/make-brown-noise.sh extradeep   # even lower (400 Hz)
-  ./scripts/make-brown-noise.sh standard    # classic, brighter brown noise
+  ./scripts/make-brown-noise.sh deep          # -> audio/brown-noise-deep.mp3 (10 h)
+  ./scripts/make-brown-noise.sh extradeep 12  # 12 hours long
   ```
-- **Consistency:** the whole file gets a single fixed gain, with no compressor
-  or auto-leveling, so the volume never drifts. Measured over 30 minutes, the
-  level varies by less than 0.5 dB, and the loop point is crossfaded.
+  Edit the `case` block in the script to change the filter frequencies.
 - **Host the audio elsewhere:** on the Code tab, set an environment variable
-  `AUDIO_URL` to any public **HTTPS** MP3 link. S3 isn't used then.
-- **Change what you say:** change `invocationName` in the interaction model
-  (it must be 2+ words and can't include "Alexa").
+  `AUDIO_BASE_URL` to a public **HTTPS** folder containing the three files.
+  S3 isn't used for audio then.
 
 ## Free-tier note
 
 Alexa-hosted skills include roughly 15 GB a month of free S3 data transfer.
-At 64 kbps, 8 hours a night streams about 230 MB, or about 7 GB a month, which is
-well under the limit. Avoid raising the bitrate a lot.
+The Echo streams only the part you play: at 32 kbps (deep tones), 8 hours a
+night is about 115 MB, or about 3.5 GB a month. Standard (48 kbps) is about
+5 GB a month. Storage for all three files is about 500 MB of the free 5 GB.

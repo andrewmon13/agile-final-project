@@ -7,8 +7,8 @@
           "summary": "Plays brown noise on a loop until you stop it.",
           "description": "A personal sleep-sound skill. Say \"Alexa, open my brown noise\" and it plays brown noise forever, until you say \"Alexa, stop\" or a routine turns it off.",
           "examplePhrases": [
+            "Alexa, ask my brown noise to play extra deep",
             "Alexa, open my brown noise",
-            "Alexa, ask my brown noise to play",
             "Alexa, stop"
           ],
           "keywords": ["brown noise", "sleep", "white noise"]

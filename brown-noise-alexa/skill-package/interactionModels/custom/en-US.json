@@ -5,17 +5,25 @@
       "intents": [
         {
           "name": "PlayNoiseIntent",
-          "slots": [],
+          "slots": [{ "name": "tone", "type": "NOISE_TONE" }],
           "samples": [
             "play",
             "start",
             "play brown noise",
             "start brown noise",
             "play some brown noise",
-            "play noise",
-            "help me sleep",
             "goodnight",
-            "good night"
+            "good night",
+            "{tone}",
+            "play {tone}",
+            "start {tone}",
+            "switch to {tone}",
+            "change to {tone}",
+            "use {tone}",
+            "play the {tone} one",
+            "play {tone} noise",
+            "play {tone} brown noise",
+            "play the {tone} brown noise"
           ]
         },
         { "name": "AMAZON.CancelIntent", "samples": [] },
@@ -34,7 +42,31 @@
         { "name": "AMAZON.ShuffleOnIntent", "samples": [] },
         { "name": "AMAZON.StartOverIntent", "samples": [] }
       ],
-      "types": []
+      "types": [
+        {
+          "name": "NOISE_TONE",
+          "values": [
+            {
+              "id": "deep",
+              "name": { "value": "deep", "synonyms": ["low", "deeper", "rumble", "rumbly", "default"] }
+            },
+            {
+              "id": "extradeep",
+              "name": {
+                "value": "extra deep",
+                "synonyms": ["extra low", "very deep", "deepest", "lowest", "super deep", "extra rumbly"]
+              }
+            },
+            {
+              "id": "standard",
+              "name": {
+                "value": "standard",
+                "synonyms": ["regular", "normal", "classic", "original", "bright", "brighter", "plain"]
+              }
+            }
+          ]
+        }
+      ]
     }
   }
 }
