@@ -1,0 +1,29 @@
+{
+  "manifest": {
+    "publishingInformation": {
+      "locales": {
+        "en-US": {
+          "name": "My Brown Noise",
+          "summary": "Plays brown noise on a loop until you stop it.",
+          "description": "A personal sleep-sound skill. Say \"Alexa, open my brown noise\" and it plays brown noise forever, until you say \"Alexa, stop\" or a routine turns it off.",
+          "examplePhrases": [
+            "Alexa, open my brown noise",
+            "Alexa, ask my brown noise to play",
+            "Alexa, stop"
+          ],
+          "keywords": ["brown noise", "sleep", "white noise"]
+        }
+      },
+      "isAvailableWorldwide": false,
+      "distributionCountries": ["US"],
+      "testingInstructions": "Personal use.",
+      "category": "HEALTH_AND_FITNESS"
+    },
+    "apis": {
+      "custom": {
+        "interfaces": [{ "type": "AUDIO_PLAYER" }]
+      }
+    },
+    "manifestVersion": "1.0"
+  }
+}
