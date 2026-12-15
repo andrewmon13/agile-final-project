@@ -26,8 +26,15 @@ const DEFAULT_TONE = 'deep';
 // BUCKET_NAME for your own AWS account; S3_PERSISTENCE_BUCKET is the old Alexa-hosted name.
 const bucket = () => process.env.BUCKET_NAME || process.env.S3_PERSISTENCE_BUCKET;
 let s3;
+// The bucket may be in a different region than the Lambda (e.g. bucket in
+// us-east-2, Lambda in us-east-1): BUCKET_REGION, or follow S3's redirect.
 const client = () =>
-  (s3 = s3 || new S3Client({ region: process.env.S3_PERSISTENCE_REGION || process.env.AWS_REGION }));
+  (s3 =
+    s3 ||
+    new S3Client({
+      region: process.env.BUCKET_REGION || process.env.S3_PERSISTENCE_REGION || process.env.AWS_REGION,
+      followRegionRedirects: true,
+    }));
 
 const fileName = (tone) => `brown-noise-${tone}.mp3`;
 

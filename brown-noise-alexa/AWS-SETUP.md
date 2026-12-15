@@ -84,8 +84,10 @@ the **CloudFront domain**, and the **Lambda ARN**.
    |---|---|
    | `AUDIO_BASE_URL` | `https://d1234abcdef.cloudfront.net/Media` (your domain, ending in `/Media`) |
    | `BUCKET_NAME` | your bucket name, e.g. `brown-noise-yourname-2026` |
+   | `BUCKET_REGION` | the bucket's region, e.g. `us-east-2` (shown in its S3 address) |
 
    Click **Save**.
+   (The Lambda must be in **us-east-1**. The bucket can be in any region.)
 5. **Let it remember your tone:** click **Configuration → Permissions** and click
    the **role name** link (it opens IAM). Click **Add permissions → Create inline
    policy → JSON**, paste the contents of `aws/lambda-s3-policy.json`, and
