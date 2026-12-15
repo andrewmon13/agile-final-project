@@ -15,8 +15,8 @@ Plan on 30-45 minutes. You'll need:
 - `skill-package/interactionModels/custom/en-US.json` (the voice commands)
 - `aws/lambda-s3-policy.json` (a small permissions file)
 
-Keep a text file open to paste three things as you go: the **bucket name**,
-the **CloudFront domain**, and the **Lambda ARN**.
+Keep a text file open to paste four things as you go: the **bucket name**,
+the **CloudFront domain**, the **Function URL**, and the **Skill ID**.
 
 ---
 
@@ -24,9 +24,9 @@ the **CloudFront domain**, and the **Lambda ARN**.
 
 1. Go to **aws.amazon.com** and click **Create an AWS Account**. It asks for a
    card, but nothing here goes beyond pennies.
-2. Sign in to the **AWS Console**. In the top-right corner, set the region to
-   **US East (N. Virginia) us-east-1**. Alexa works best with that region for
-   US skills. Keep it there for every step below.
+2. Sign in to the **AWS Console**. Accounts on the AWS **free plan** are locked
+   to one region (shown in the address bar, e.g. `us-east-2`). That's fine:
+   create everything below in that region.
 3. Recommended: search for **Billing and Cost Management → Budgets** and create
    a **Zero spend budget** or a $1 monthly budget, so you get an email if
    anything ever costs money.
@@ -67,34 +67,41 @@ the **CloudFront domain**, and the **Lambda ARN**.
 
 ## Part 4: Lambda (the skill's code)
 
+Create the function in the **same region as your bucket**. On the AWS free plan
+that's the only region you can use (e.g. **Ohio, us-east-2**), and that's fine:
+Alexa reaches the function through a secure web address (a *Function URL*).
+
 1. Search for **Lambda**, then click **Create function**.
    - **Author from scratch**
    - **Function name:** `brown-noise`
-   - **Runtime:** **Node.js 22.x**
+   - **Runtime:** **Node.js 22.x** if it's listed, otherwise the default Node.js
    - Leave the rest (it creates a new role with basic permissions). Click **Create function**.
 2. **Upload the code:** in the **Code** section, click **Upload from → .zip file**,
    choose `brown-noise-lambda.zip`, and click **Save**.
    Check that **Runtime settings → Handler** says `index.handler`.
 3. **Timeout:** click **Configuration → General configuration → Edit**, set
    **Timeout** to **10 sec**, and click **Save**.
-4. **Settings:** click **Configuration → Environment variables → Edit → Add
-   environment variable** twice:
+4. **Settings:** click **Configuration → Environment variables → Edit**, and add:
 
    | Key | Value |
    |---|---|
-   | `AUDIO_BASE_URL` | `https://d1234abcdef.cloudfront.net/Media` (your domain, ending in `/Media`) |
-   | `BUCKET_NAME` | your bucket name, e.g. `brown-noise-yourname-2026` |
-   | `BUCKET_REGION` | the bucket's region, e.g. `us-east-2` (shown in its S3 address) |
+   | `AUDIO_BASE_URL` | `https://<your CloudFront domain>/Media` |
+   | `BUCKET_NAME` | your bucket name |
+   | `BUCKET_REGION` | your bucket's region, e.g. `us-east-2` |
 
-   Click **Save**.
-   (The Lambda must be in **us-east-1**. The bucket can be in any region.)
+   Click **Save**. (You'll add one more, `SKILL_ID`, in Part 6.)
 5. **Let it remember your tone:** click **Configuration → Permissions** and click
    the **role name** link (it opens IAM). Click **Add permissions → Create inline
    policy → JSON**, paste the contents of `aws/lambda-s3-policy.json`, and
    replace `YOUR-BUCKET-NAME` with your bucket name. Click **Next**, name it
    `brown-noise-prefs`, and click **Create policy**.
-6. Back on the function page, copy the **Function ARN** (top right). It looks like
-   `arn:aws:lambda:us-east-1:123456789012:function:brown-noise`. Write it down.
+6. **Give it a web address:** back on the function, click **Configuration →
+   Function URL → Create function URL**. Choose **Auth type: NONE** and click
+   **Save**. Copy the **Function URL** (it looks like
+   `https://abc123xyz.lambda-url.us-east-2.on.aws/`). Write it down.
+
+   *Auth type NONE is safe here:* the code rejects every request that doesn't
+   carry Amazon's signature, isn't fresh, or isn't for your skill.
 
 ## Part 5: The Alexa skill
 
@@ -106,19 +113,24 @@ the **CloudFront domain**, and the **Lambda ARN**.
 3. **Build → Interfaces:** turn on **Audio Player** and click **Save**.
 4. **Build → Interaction Model → JSON Editor:** replace everything with the
    contents of `en-US.json`, then click **Save**.
-5. **Build → Endpoint:** choose **AWS Lambda ARN**. At the top of that page,
-   copy **Your Skill ID** (`amzn1.ask.skill....`). Leave this tab open.
 
 ## Part 6: Connect Alexa and Lambda
 
-1. In the **Lambda** tab, on your function, click **Add trigger**, choose **Alexa**,
-   then **Alexa Skills Kit**. Keep **Skill ID verification: Enable**, paste the
-   **Skill ID**, and click **Add**.
-2. Back in the **Alexa console → Endpoint**, paste the **Function ARN** into
-   **Default Region** and click **Save**. (If it errors, check the trigger
-   from step 1 saved with the right Skill ID.)
-3. Go to **Interaction Model** and click **Build skill**. Wait for
+1. **Alexa console → Build → Endpoint:** choose **HTTPS**.
+   - **Default Region:** paste your **Function URL**.
+   - In the certificate dropdown under it, choose **"My development endpoint is a
+     sub-domain of a domain that has a wildcard certificate from a certificate
+     authority"**.
+   - Click **Save**.
+2. At the top of the same Endpoint page, copy **Your Skill ID** (`amzn1.ask.skill....`).
+3. **Lambda → Configuration → Environment variables → Edit:** add
+   `SKILL_ID` = the Skill ID you just copied. Click **Save**.
+4. **Alexa console → Interaction Model:** click **Build skill** and wait for
    *Build Successful*.
+
+*(If your AWS account can use us-east-1, you could instead add an "Alexa Skills
+Kit" trigger to the Lambda and use the AWS Lambda ARN endpoint option. Either
+way works; the code handles both.)*
 
 ## Part 7: Test and add to your routine
 
@@ -137,5 +149,8 @@ the **CloudFront domain**, and the **Lambda ARN**.
   (it needs `https://` and must end in `/Media`), and that the test link in Part 3
   plays in your browser.
 - **It starts, then stops right away:** usually the file names don't match exactly.
+- **"There was a problem with the requested skill's response":** check that the
+  `SKILL_ID` variable exactly matches the Skill ID, and that the endpoint is the
+  Function URL with the *wildcard certificate* option selected.
 - **Anything else:** in Lambda → **Monitor → View CloudWatch logs**, open the latest
   log stream, and paste the error to Claude.

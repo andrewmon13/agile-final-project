@@ -215,7 +215,7 @@ const ErrorHandler = {
   },
 };
 
-exports.handler = Alexa.SkillBuilders.custom()
+const builder = Alexa.SkillBuilders.custom()
   .addRequestHandlers(
     LaunchOrPlayHandler,
     ResumeHandler,
@@ -229,5 +229,55 @@ exports.handler = Alexa.SkillBuilders.custom()
     SystemExceptionHandler
   )
   .addErrorHandlers(ErrorHandler)
-  .withCustomUserAgent('brown-noise-alexa/v2')
-  .lambda();
+  .withCustomUserAgent('brown-noise-alexa/v3');
+// Only answer requests for YOUR skill (Alexa console -> Endpoint -> Your Skill ID).
+if (process.env.SKILL_ID) builder.withSkillId(process.env.SKILL_ID);
+const skill = builder.create();
+
+
+// ---------- entry point ----------
+//
+// Works two ways:
+//  1. Alexa Skills Kit trigger (Lambda in us-east-1, us-west-2, eu-west-1 or
+//     ap-northeast-1): the event IS the Alexa request.
+//  2. Lambda Function URL (any region, e.g. us-east-2 on the AWS free plan):
+//     the event is an HTTPS request. Because a Function URL is public, every
+//     request must prove it came from Alexa: Amazon's signature and a fresh
+//     timestamp are checked before anything runs.
+const { SkillRequestSignatureVerifier, TimestampVerifier } = require('ask-sdk-express-adapter');
+const signatureVerifier = new SkillRequestSignatureVerifier();
+const timestampVerifier = new TimestampVerifier();
+
+const isHttpEvent = (event) => Boolean(event && event.requestContext && event.requestContext.http);
+
+exports.handler = async (event, context) => {
+  if (!isHttpEvent(event)) {
+    return skill.invoke(event, context); // case 1: direct Alexa trigger
+  }
+
+  // case 2: Function URL
+  if (event.requestContext.http.method !== 'POST') {
+    return { statusCode: 405, body: 'Method not allowed' };
+  }
+  const body = event.isBase64Encoded
+    ? Buffer.from(event.body || '', 'base64').toString('utf8')
+    : event.body || '';
+  try {
+    await signatureVerifier.verify(body, event.headers || {});
+    await timestampVerifier.verify(body);
+  } catch (e) {
+    console.error('Rejected request that is not from Alexa:', e && e.message);
+    return { statusCode: 400, body: 'Bad request' };
+  }
+  try {
+    const response = await skill.invoke(JSON.parse(body), context);
+    return {
+      statusCode: 200,
+      headers: { 'Content-Type': 'application/json;charset=UTF-8' },
+      body: JSON.stringify(response),
+    };
+  } catch (e) {
+    console.error('Skill error:', e && e.stack);
+    return { statusCode: 500, body: 'Error' };
+  }
+};
