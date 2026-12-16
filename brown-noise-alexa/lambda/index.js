@@ -43,13 +43,28 @@ async function playDirective(rb, tone, { behavior = 'REPLACE_ALL', offset = 0, r
   return rb;
 }
 
-/** Tone from the spoken slot, e.g. "play extra deep". Returns a tone id or null. */
+// What you can say for each tone (mirrors the synonyms in the voice model).
+const TONE_WORDS = {
+  deep: ['deep', 'low', 'deeper', 'rumble', 'rumbly', 'default'],
+  extradeep: ['extra deep', 'extra low', 'very deep', 'deepest', 'lowest', 'super deep', 'extra rumbly'],
+  standard: ['standard', 'regular', 'normal', 'classic', 'original', 'bright', 'brighter', 'plain'],
+};
+
+/**
+ * Tone from the spoken slot, e.g. "play extra deep". Returns a tone id or null.
+ * Alexa sometimes fills the slot with a loose guess even when you only said
+ * "play brown noise", so a tone only counts if the words you actually said
+ * match one of that tone's names.
+ */
 function spokenTone(input) {
   const slot = Alexa.getSlot(input.requestEnvelope, 'tone');
+  console.log('tone slot:', JSON.stringify(slot && { value: slot.value, resolutions: slot.resolutions }));
   const res = slot && slot.resolutions && slot.resolutions.resolutionsPerAuthority;
   const match = res && res.find((r) => r.status && r.status.code === 'ER_SUCCESS_MATCH');
   const id = match && match.values[0].value.id;
-  return TONES[id] ? id : null;
+  if (!TONES[id]) return null;
+  const said = String(slot.value || '').toLowerCase().replace(/\b(the|one|noise|brown)\b/g, '').replace(/\s+/g, ' ').trim();
+  return TONE_WORDS[id].includes(said) ? id : null;
 }
 
 // ---------- voice handlers ----------
